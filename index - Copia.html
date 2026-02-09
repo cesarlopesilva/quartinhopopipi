@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Popipi Kids - Mundo de Atividades</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #a0d8ef;
+            font-family: Arial, sans-serif;
+            touch-action: manipulation;
+            height: 100vh;
+        }
+        #game {
+            position: relative;
+            width: 100vw;
+            height: min(100vh, 56.25vw);
+            max-width: 1920px;
+            margin: 0 auto;
+            background: url('room.png') no-repeat center center;
+            background-size: contain;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            transition: background 1s ease;
+        }
+        #popipi-container {
+            position: absolute;
+            left: 50%;
+            top: 76%;
+            transform: translate(-50%, -74%);
+            width: 18vw;
+            max-width: 300px;
+            height: auto;
+            z-index: 5;
+            transition: opacity 0.8s ease;
+        }
+        #popipi {
+            width: 100%;
+            height: auto;
+            display: block;
+            filter: drop-shadow(0 0.7vw 1vw rgba(0,0,0,0.25));
+            transition: filter 0.5s;
+        }
+        #popipi.glow {
+            filter: drop-shadow(0 0 2.2vw #4a90e2) brightness(1.18);
+        }
+        .heart, .star {
+            position: absolute;
+            font-size: 3.5vw;
+            pointer-events: none;
+            animation: floatUp 2.2s ease-out forwards;
+            opacity: 0;
+            z-index: 6;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(4vw) scale(0.4) rotate(0deg); opacity: 0; }
+            25% { opacity: 1; transform: translateY(-6vw) scale(1.3) rotate(15deg); }
+            100% { transform: translateY(-16vw) scale(0.7) rotate(-15deg); opacity: 0; }
+        }
+        .speech-bubble {
+            position: absolute;
+            top: -80%;
+            left: 60%;
+            transform: translateX(-50%);
+            background: white;
+            color: #2c3e50;
+            padding: 1.5vw 3vw;
+            border-radius: 3vw;
+            font-size: 3.5vw;
+            font-weight: bold;
+            box-shadow: 0 0.8vw 1.6vw rgba(0,0,0,0.3);
+            opacity: 0;
+            transition: all 0.5s ease;
+            pointer-events: none;
+            z-index: 120;
+            white-space: nowrap;
+        }
+        .speech-bubble.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(-10%);
+        }
+        @keyframes squash-soft {
+            0%, 100% { transform: scale(1,1); }
+            25% { transform: scale(1.18, 0.88); }
+            50% { transform: scale(0.88, 1.18); }
+            75% { transform: scale(1.06, 0.94); }
+        }
+        .squash-active { animation: squash-soft 0.65s ease-in-out; }
+        @keyframes jump {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10%); }
+        }
+        .jump-active { animation: jump 0.6s ease-in-out; }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .spin-active { animation: spin 1s linear; }
+        @keyframes dance {
+            0% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+            100% { transform: rotate(-5deg); }
+        }
+        .dance-active { animation: dance 2s infinite ease-in-out; }
+        .button {
+            position: absolute;
+            width: 8vw;
+            max-width: 110px;
+            height: auto;
+            cursor: pointer;
+            z-index: 10;
+            transition: opacity 0.8s ease, transform 0.25s;
+        }
+        .button.sleep-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #sleep-btn { left: 39%; top: 29%; z-index: 40; } /* Sempre visível no modo sono */
+        #music-btn { left: 83%; top: 17%; }
+        #eat-btn { left: 16%; top: 55%; }
+        #paint-btn { left: 76%; top: 59%; }
+        #night-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 50, 0.7);
+            display: none;
+            pointer-events: none;
+            z-index: 3;
+            transition: opacity 1s;
+        }
+        #stars-bg {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1s;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="10" cy="10" r="2" fill="white"/><circle cx="30" cy="40" r="1.5" fill="white"/><circle cx="70" cy="20" r="2" fill="white"/><circle cx="50" cy="80" r="1" fill="white"/></svg>') repeat;
+        }
+        /* Área da alimentação na parte inferior */
+        #eat-area {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 15vh;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4vw;
+            padding: 1vw 0;
+            z-index: 25;
+            transform: translateY(100%);
+            transition: transform 0.4s ease;
+        }
+        #eat-area.visible {
+            transform: translateY(0);
+        }
+        #eat-instruction {
+            position: absolute;
+            top: -3vw;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3.2vw;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 0.8vw 2.5vw;
+            border-radius: 2vw;
+            z-index: 26;
+            pointer-events: none;
+            white-space: nowrap;
+            display: none;
+        }
+        .fruit {
+            width: 8vw;
+            height: auto;
+            cursor: grab;
+            user-select: none;
+            display: none;
+        }
+        #paint-game {
+            position: fixed;
+            inset: 0;
+            display: none;
+            background: #f0f4f8;
+            z-index: 20;
+        }
+        #canvas {
+            width: 100%;
+            height: calc(100vh - 120px);
+            background: #f0f4f8;
+            cursor: crosshair;
+        }
+        #paint-area {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 120px;
+            background: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+        .color-palette {
+            display: flex;
+            gap: 12px;
+        }
+        .color {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+        }
+        #paint-back {
+            padding: 12px 30px;
+            font-size: 18px;
+            border: none;
+            border-radius: 30px;
+            color: white;
+            background: #0066cc;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game">
+    <div id="popipi-container">
+        <img id="popipi" src="popipi.png" alt="Popipi">
+        <div class="speech-bubble" id="bubble"></div>
+    </div>
+    <div id="night-overlay"></div>
+    <div id="stars-bg"></div>
+    <img id="sleep-btn" class="button" src="sleep_btn.png" alt="Dormir">
+    <img id="music-btn" class="button" src="music_btn.png" alt="Música">
+    <img id="eat-btn" class="button" src="eat_btn.png" alt="Comer">
+    <img id="paint-btn" class="button" src="paint_btn.png" alt="Pintar">
+    <!-- Área de alimentação na parte inferior -->
+    <div id="eat-area">
+        <div id="eat-instruction">Alimente o Popipi!</div>
+        <img id="fruit1" class="fruit" src="apple.png" alt="Maçã">
+        <img id="fruit2" class="fruit" src="banana.png" alt="Banana">
+        <img id="fruit3" class="fruit" src="uva.png" alt="Uva">
+    </div>
+</div>
+
+<div id="paint-game">
+    <div id="paint-instruction">Pinte o que quiser!</div>
+    <canvas id="canvas"></canvas>
+    <div id="paint-area">
+        <button id="paint-back">Voltar pro quartinho</button>
+        <div class="color-palette">
+            <div class="color" style="background:#ff0000" onclick="changeColor('#ff0000')"></div>
+            <div class="color" style="background:#ff9900" onclick="changeColor('#ff9900')"></div>
+            <div class="color" style="background:#ffff00" onclick="changeColor('#ffff00')"></div>
+            <div class="color" style="background:#33cc33" onclick="changeColor('#33cc33')"></div>
+            <div class="color" style="background:#3399ff" onclick="changeColor('#3399ff')"></div>
+            <div class="color" style="background:#9933ff" onclick="changeColor('#9933ff')"></div>
+            <div class="color" style="background:#ff66cc" onclick="changeColor('#ff66cc')"></div>
+            <div class="color" style="background:#000000" onclick="changeColor('#000000')"></div>
+        </div>
+    </div>
+</div>
+
+<audio id="music" src="marchinha.mp3" loop preload="auto"></audio>
+<audio id="sound1" src="vamos_brincar.mp3" preload="auto"></audio>
+<audio id="sound2" src="hehe_cocegas.mp3" preload="auto"></audio>
+<audio id="sound3" src="oba_amigo.mp3" preload="auto"></audio>
+<audio id="yum" src="yum.mp3" preload="auto"></audio>
+<audio id="recompensa" src="recompensa.mp3" preload="auto"></audio>
+<audio id="yawn" src="bocejo.mp3" preload="auto"></audio>
+
+<script>
+    const popipiContainer = document.getElementById('popipi-container');
+    const popipi = document.getElementById('popipi');
+    const bubble = document.getElementById('bubble');
+    const nightOverlay = document.getElementById('night-overlay');
+    const starsBg = document.getElementById('stars-bg');
+    const sleepBtn = document.getElementById('sleep-btn');
+    const musicBtn = document.getElementById('music-btn');
+    const eatBtn = document.getElementById('eat-btn');
+    const paintBtn = document.getElementById('paint-btn');
+    const eatArea = document.getElementById('eat-area');
+    const eatInstruction = document.getElementById('eat-instruction');
+    const paintInstruction = document.getElementById('paint-instruction');
+    const audio = document.getElementById('music');
+    const game = document.getElementById('game');
+    const paint = document.getElementById('paint-game');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const sound1 = document.getElementById('sound1');
+    const sound2 = document.getElementById('sound2');
+    const sound3 = document.getElementById('sound3');
+    const yumSound = document.getElementById('yum');
+    const recompensaSound = document.getElementById('recompensa');
+    const yawnSound = document.getElementById('yawn');
+
+    const fruits = [
+        document.getElementById('fruit1'),
+        document.getElementById('fruit2'),
+        document.getElementById('fruit3')
+    ];
+
+    let nightMode = false;
+    let musicPlaying = false;
+    let drawing = false;
+    let eatMode = false;
+    let isDragging = false;
+    let currentFruit = null;
+    let currentColor = '#000000';
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight * 0.88;
+        ctx.fillStyle = '#f0f4f8';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = currentColor;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    function triggerPopipi() {
+        const anims = ['squash-active', 'jump-active', 'spin-active'];
+        const randomAnim = anims[Math.floor(Math.random() * anims.length)];
+        popipi.classList.add(randomAnim);
+        setTimeout(() => popipi.classList.remove(randomAnim), 800);
+        popipi.classList.add('glow');
+        setTimeout(() => popipi.classList.remove('glow'), 1400);
+        const falas = [
+            { text: 'Vamos brincar!', sound: sound1 },
+            { text: 'Hehe, cócegas!', sound: sound2 },
+            { text: 'Oba, amigo!', sound: sound3 }
+        ];
+        const fala = falas[Math.floor(Math.random() * falas.length)];
+        bubble.textContent = fala.text;
+        bubble.classList.add('visible');
+        setTimeout(() => bubble.classList.remove('visible'), 3800);
+        fala.sound.play().catch(() => {});
+        const container = popipi.parentElement;
+        for (let i = 0; i < 10; i++) {
+            const el = document.createElement('div');
+            el.className = Math.random() > 0.5 ? 'heart' : 'star';
+            el.textContent = Math.random() > 0.5 ? '♡' : '✨';
+            el.style.left = `${45 + Math.random()*10}%`;
+            el.style.top = `${35 + Math.random()*20}%`;
+            el.style.color = ['#4a90e2','#60a5fa','#93c5fd','#bfdbfe','#dbeafe'][Math.floor(Math.random()*5)];
+            el.style.animationDelay = `${i*0.08}s`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 2500);
+        }
+    }
+    popipi.addEventListener('touchstart', e => { e.preventDefault(); triggerPopipi(); }, { passive: false });
+    popipi.addEventListener('mousedown', triggerPopipi);
+
+    // Mini-game de comer
+    eatBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        eatMode = !eatMode;
+        updateEatArea();
+    }, { passive: false });
+    eatBtn.addEventListener('mousedown', () => {
+        eatMode = !eatMode;
+        updateEatArea();
+    });
+    function updateEatArea() {
+        if (eatMode) {
+            eatArea.style.transform = 'translateY(0)';
+            fruits.forEach(f => {
+                f.style.display = 'block';
+                f.style.left = '';
+                f.style.top = '';
+            });
+        } else {
+            eatArea.style.transform = 'translateY(100%)';
+            fruits.forEach(f => f.style.display = 'none');
+        }
+    }
+    fruits.forEach(fruit => {
+        fruit.addEventListener('touchstart', e => {
+            e.preventDefault();
+            isDragging = true;
+            currentFruit = fruit;
+        }, { passive: false });
+        fruit.addEventListener('touchmove', e => {
+            e.preventDefault();
+            if (isDragging && currentFruit === fruit) {
+                const touch = e.touches[0];
+                fruit.style.left = `${touch.clientX - fruit.offsetWidth/2}px`;
+                fruit.style.top = `${touch.clientY - fruit.offsetHeight/2}px`;
+                checkEatFruit(fruit);
+            }
+        }, { passive: false });
+        fruit.addEventListener('touchend', e => {
+            if (isDragging && currentFruit === fruit) {
+                isDragging = false;
+                currentFruit = null;
+            }
+        }, { passive: false });
+        fruit.addEventListener('mousedown', e => {
+            isDragging = true;
+            currentFruit = fruit;
+        });
+        document.addEventListener('mousemove', e => {
+            if (isDragging && currentFruit === fruit) {
+                fruit.style.left = `${e.clientX - fruit.offsetWidth/2}px`;
+                fruit.style.top = `${e.clientY - fruit.offsetHeight/2}px`;
+                checkEatFruit(fruit);
+            }
+        });
+        document.addEventListener('mouseup', () => {
+            if (isDragging && currentFruit === fruit) {
+                isDragging = false;
+                currentFruit = null;
+            }
+        });
+    });
+    function checkEatFruit(fruit) {
+        const popRect = popipi.getBoundingClientRect();
+        const fruitRect = fruit.getBoundingClientRect();
+        const overlap = 120;
+        if (fruitRect.left + overlap > popRect.left &&
+            fruitRect.right - overlap < popRect.right &&
+            fruitRect.top + overlap > popRect.top &&
+            fruitRect.bottom - overlap < popRect.bottom) {
+            yumSound.play().catch(() => {});
+            fruit.style.display = 'none';
+            popipi.classList.add('squash-active');
+            setTimeout(() => popipi.classList.remove('squash-active'), 300);
+            let allEaten = true;
+            fruits.forEach(f => {
+                if (f.style.display !== 'none') allEaten = false;
+            });
+            if (allEaten) {
+                setTimeout(() => {
+                    eatArea.style.transform = 'translateY(100%)';
+                    eatMode = false;
+                }, 500);
+            }
+        }
+    }
+
+    // Sono
+    sleepBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        nightMode = !nightMode;
+        if (nightMode) {
+            document.getElementById('game').style.backgroundImage = "url('sono.jpg')";
+            popipiContainer.style.opacity = '0';
+            document.querySelectorAll('.button:not(#sleep-btn)').forEach(btn => btn.classList.add('sleep-hidden'));
+            yawnSound.play().catch(() => {});
+        } else {
+            document.getElementById('game').style.backgroundImage = "url('room.png')";
+            popipiContainer.style.opacity = '1';
+            document.querySelectorAll('.button').forEach(btn => btn.classList.remove('sleep-hidden'));
+        }
+    }, { passive: false });
+    sleepBtn.addEventListener('mousedown', () => {
+        nightMode = !nightMode;
+        if (nightMode) {
+            document.getElementById('game').style.backgroundImage = "url('sono.jpg')";
+            popipiContainer.style.opacity = '0';
+            document.querySelectorAll('.button:not(#sleep-btn)').forEach(btn => btn.classList.add('sleep-hidden'));
+            yawnSound.play().catch(() => {});
+        } else {
+            document.getElementById('game').style.backgroundImage = "url('room.png')";
+            popipiContainer.style.opacity = '1';
+            document.querySelectorAll('.button').forEach(btn => btn.classList.remove('sleep-hidden'));
+        }
+    });
+
+    // Música
+    musicBtn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (musicPlaying) {
+            audio.pause();
+            audio.currentTime = 0;
+            popipi.classList.remove('dance-active');
+        } else {
+            audio.currentTime = 0;
+            audio.play().catch(() => {});
+            popipi.classList.add('dance-active');
+        }
+        musicPlaying = !musicPlaying;
+    }, { passive: false });
+    musicBtn.addEventListener('mousedown', () => {
+        if (musicPlaying) {
+            audio.pause();
+            audio.currentTime = 0;
+            popipi.classList.remove('dance-active');
+        } else {
+            audio.currentTime = 0;
+            audio.play().catch(() => {});
+            popipi.classList.add('dance-active');
+        }
+        musicPlaying = !musicPlaying;
+    });
+
+    // Pintar
+    paintBtn.addEventListener('touchstart', e => { e.preventDefault(); game.style.display = 'none'; paint.style.display = 'block'; }, { passive: false });
+    paintBtn.addEventListener('mousedown', () => { game.style.display = 'none'; paint.style.display = 'block'; });
+
+    document.getElementById('paint-back').addEventListener('touchstart', e => {
+        e.preventDefault();
+        paint.style.display = 'none';
+        game.style.display = 'block';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }, { passive: false });
+    document.getElementById('paint-back').addEventListener('mousedown', () => {
+        paint.style.display = 'none';
+        game.style.display = 'block';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    let painting = false;
+    let brushSize = 14;
+
+    function changeColor(color) {
+        currentColor = color;
+        ctx.strokeStyle = color;
+        document.querySelectorAll('.color').forEach(c => c.classList.remove('active'));
+        event.target.classList.add('active');
+    }
+
+    function startPaint(e) {
+        painting = true;
+        drawPaint(e);
+    }
+    function endPaint() { painting = false; ctx.beginPath(); }
+    function drawPaint(e) {
+        if (!painting) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+        ctx.lineWidth = brushSize;
+        ctx.lineCap = 'round';
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+    }
+
+    canvas.addEventListener('mousedown', startPaint);
+    canvas.addEventListener('mouseup', endPaint);
+    canvas.addEventListener('mousemove', drawPaint);
+    canvas.addEventListener('touchstart', startPaint, { passive: false });
+    canvas.addEventListener('touchend', endPaint, { passive: false });
+    canvas.addEventListener('touchmove', drawPaint, { passive: false });
+
+    // Inicializa cor aleatória
+    const colors = ['#ff0000', '#ff9900', '#ffff00', '#33cc33', '#3399ff', '#9933ff', '#ff66cc', '#000000'];
+    changeColor(colors[Math.floor(Math.random() * colors.length)]);
+</script>
+</body>
+</html>
